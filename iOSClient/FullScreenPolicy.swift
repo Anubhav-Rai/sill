@@ -374,6 +374,29 @@ enum FullScreenPolicy {
         mustShow(s) == nil && !s.somethingOpen
     }
 
+    // MARK: Remembered between sessions (issue #416)
+
+    /// Whether Full Screen comes back on its own in the next session, a Bool on this device: set when the
+    /// person hides the controls from Settings › Full Screen, cleared when they bring them back (the swipe
+    /// in, a shake, VoiceOver, the pointer at the edge). The controls coming back by themselves (the tour,
+    /// a pairing, the link's line, the Mac's cover: `mustShow`) leave it as it is, since the person did not
+    /// choose that.
+    static let rememberedKey = "Sill.fullScreenRemembered"
+
+    /// What a show or hide does to the remembered choice: the person's own hide remembers full screen, the
+    /// person's own show forgets it, and anything else leaves it.
+    static func remembered(_ was: Bool, afterHide: Bool, byPerson: Bool) -> Bool {
+        byPerson ? afterHide : was
+    }
+
+    /// Whether to hide the controls by themselves at this moment of a session: full screen was remembered,
+    /// this session has not done it yet (`done`), and a hide may start now (`hideAllowed`: a picture has
+    /// come, the window covers the screen, and nothing would bring the controls straight back). Once a
+    /// session only, so after the controls come back, by the person or by themselves, they stay.
+    static func restores(remembered: Bool, done: Bool, _ s: Situation) -> Bool {
+        remembered && !done && hideAllowed(s)
+    }
+
     // MARK: The shake
 
     /// Shake to Show Controls (Settings › This iPad), a Bool on this device, on unless turned off.

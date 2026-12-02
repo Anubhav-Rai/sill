@@ -110,6 +110,13 @@ MUTANTS = {
     "R4 the fold left where the reader has it": ("foldTop: foldTop.map { $0 + readerInsets.top })", "foldTop: foldTop)"),
     "R5 the hidden room the safe area": ("        return room(size: whole, insets: insets, choice: choice, topIsStatusBar: topIsStatusBar,\n",
                                          "        return room(size: whole, insets: insets, choice: .safeArea, topIsStatusBar: topIsStatusBar,\n"),
+    # Remembered between sessions (#416): only the person's own choice moves it; once a session, only when a hide may start.
+    "M1 a show by itself forgets it": ("        byPerson ? afterHide : was\n", "        byPerson ? afterHide : false\n"),
+    "M2 a hide by itself remembers it": ("        byPerson ? afterHide : was\n", "        byPerson || afterHide ? afterHide : was\n"),
+    "M3 the person's show keeps it": ("        byPerson ? afterHide : was\n", "        byPerson ? (afterHide || was) : was\n"),
+    "M4 every time, not once a session": ("        remembered && !done && hideAllowed(s)\n", "        remembered && hideAllowed(s)\n"),
+    "M5 whenever, allowed or not": ("        remembered && !done && hideAllowed(s)\n", "        remembered && !done\n"),
+    "M6 never": ("        remembered && !done && hideAllowed(s)\n", "        false && remembered && !done && hideAllowed(s)\n"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

@@ -418,6 +418,23 @@ check(FullScreenPolicy.hideAllowed(S()), "a hide is allowed while a window strea
 check(!FullScreenPolicy.hideAllowed(S(somethingOpen: true)), "no hide while something is open over the stream")
 for (s, reason) in reasons { check(!FullScreenPolicy.hideAllowed(s), "no hide while \(reason.rawValue) would bring it back") }
 
+// MARK: - Remembered between sessions (issue #416)
+
+check(FullScreenPolicy.rememberedKey == "Sill.fullScreenRemembered", "the remembered choice's key")
+check(FullScreenPolicy.remembered(false, afterHide: true, byPerson: true), "the person's hide remembers full screen")
+check(!FullScreenPolicy.remembered(true, afterHide: false, byPerson: true), "the person's show forgets it")
+for was in [false, true] {
+    check(FullScreenPolicy.remembered(was, afterHide: false, byPerson: false) == was, "the controls back by themselves leave it (\(was))")
+    check(FullScreenPolicy.remembered(was, afterHide: true, byPerson: false) == was, "a hide not the person's leaves it (\(was))")
+}
+check(FullScreenPolicy.restores(remembered: true, done: false, S()), "remembered: the next session hides once a window streams")
+check(!FullScreenPolicy.restores(remembered: false, done: false, S()), "not remembered: the controls stay")
+check(!FullScreenPolicy.restores(remembered: true, done: true, S()), "once a session: after the controls come back they stay")
+check(!FullScreenPolicy.restores(remembered: true, done: false, S(somethingOpen: true)), "not over something open")
+for (s, reason) in reasons {
+    check(!FullScreenPolicy.restores(remembered: true, done: false, s), "not while \(reason.rawValue) would bring it back")
+}
+
 // MARK: - The shake and the Settings rows
 
 check(FullScreenPolicy.shakeShows(.hidden, switchOn: true), "hidden, the switch on: a shake brings the controls back")

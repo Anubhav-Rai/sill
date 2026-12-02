@@ -321,6 +321,10 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// Full Screen chosen in an earlier session, so this one starts with it too (issue #416).
+    @AppStorage(FullScreenPolicy.rememberedKey) private var fullScreenRemembered = false
+    /// This session has put the remembered Full Screen back already (`FullScreenPolicy.restores`).
+    @State private var fullScreenRestored = false
     /// This screen turned iOS's Shake to Undo off for the app (FullScreenPolicy.shakeToUndoOff), so it is the
     /// one to turn it back on.
     @State private var shakeToUndoTurnedOff = false
@@ -592,6 +596,13 @@ struct StreamScreen: View {
         // Full screen: the interface comes back by itself whenever something needs it (FullScreenPolicy.mustShow).
         // Shake to Show Controls turned on or off (Settings): Shake to Undo follows while hidden.
         .onChange(of: shakeShowsControls) { _, _ in applyShakeToUndo() }
+        // Full Screen from an earlier session (issue #416): once a hide may start, the controls go again.
+        .onChange(of: FullScreenPolicy.restores(remembered: fullScreenRemembered, done: fullScreenRestored,
+                                                fullScreenSituation), initial: true) { _, now in
+            guard now else { return }
+            fullScreenRestored = true
+            hideChrome(by: "the last session's Full Screen", person: false)
+        }
         .onChange(of: FullScreenPolicy.mustShow(fullScreenSituation)) { _, reason in
             if let reason, chrome != .shown { showChrome(by: reason.rawValue, person: false) }
         }
@@ -850,7 +861,7 @@ struct StreamScreen: View {
         for time in fullScreen.toggles {
             after(time) {
                 print("harness: full screen toggled at " + Self.points(CGFloat(time)) + " s (the controls were " + (chrome == .shown ? "shown" : "hidden") + ")")
-                if chrome == .shown { hideChrome(by: "the harness") } else { showChrome(by: "the harness") }
+                if chrome == .shown { hideChrome(by: "the harness", person: false) } else { showChrome(by: "the harness", person: false) }
             }
         }
         for time in fullScreen.swipes {
@@ -1266,7 +1277,7 @@ struct StreamScreen: View {
     /// may start (FullScreenPolicy.hideAllowed). The person's own software keyboard goes with it (a hardware
     /// keyboard's hold stays, and keeps typing to the Mac: HardwareKeyboardPolicy.toggled), and comes back with
     /// the interface. The hint the first few times; VoiceOver hears where the controls went every time.
-    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) {
+    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil, person: Bool = true) {
         guard chrome == .shown else { return }
         guard FullScreenPolicy.hideAllowed(fullScreenSituation) else {
             #if DEBUG
@@ -1279,8 +1290,10 @@ struct StreamScreen: View {
         chromeSlides = true
         reveal = nil
         withAnimation(chromeMotion) { chrome = chrome.afterHide }
+        fullScreenRestored = true
+        fullScreenRemembered = FullScreenPolicy.remembered(fullScreenRemembered, afterHide: true, byPerson: person)
         applyShakeToUndo()
-        client.noteAction()
+        if person { client.noteAction() }
         if FullScreenPolicy.showsHint(shownBefore: hintsShown, forced: hintForced) {
             hintsShown += 1
             showHint()
@@ -1303,6 +1316,7 @@ struct StreamScreen: View {
             reveal = nil
             hintShown = false
         }
+        fullScreenRemembered = FullScreenPolicy.remembered(fullScreenRemembered, afterHide: false, byPerson: person)
         applyShakeToUndo()
         if keyboardBeforeHide { overlay.setKeyboard(shown: true) }
         keyboardBeforeHide = false
